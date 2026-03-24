@@ -90,7 +90,7 @@ def callback():
         #     "message": "User saved successfully",
         #     "user": user_data
         # })
-        return redirect("http://127.0.0.1:5500/dashboard.html")
+        return redirect("https://googlereminder-server-frontend.onrender.com/dashboard.html")
 
     except Exception as e:
         print("ERROR:", str(e))
