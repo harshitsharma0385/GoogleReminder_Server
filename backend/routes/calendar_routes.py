@@ -1,18 +1,22 @@
-from flask import Blueprint, jsonify
-from datetime import datetime
+from flask import Blueprint, jsonify, request
 import requests
 from config import users_collection
 
 calendar_bp = Blueprint("calendar", __name__)
 
+
+# 📅 GET EVENTS (already working)
 @calendar_bp.route("/events")
 def get_events():
     user = users_collection.find_one()
 
     if not user:
-        return {"error": "No user found"}, 404
+        return {"error": "No user found. Please login first."}, 404
 
     access_token = user.get("access_token")
+
+    if not access_token:
+        return {"error": "No access token found."}, 400
 
     url = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 
@@ -23,66 +27,64 @@ def get_events():
     params = {
         "maxResults": 10,
         "orderBy": "startTime",
-        "singleEvents": True,
-        "timeMin": datetime.utcnow().isoformat() + "Z"   # 🔥 VERY IMPORTANT
+        "singleEvents": True
     }
 
-    response = requests.get(url, headers=headers, params=params)
-    data = response.json()
+    try:
+        response = requests.get(url, headers=headers, params=params)
+        return jsonify(response.json())
 
-    events = []
+    except Exception as e:
+        print("ERROR:", str(e))
+        return {"error": "Failed to fetch events"}, 500
 
-    for item in data.get("items", []):
-        title = item.get("summary", "No Title")
 
-        start = item.get("start", {})
-        date_time = start.get("dateTime") or start.get("date")
+# 🔥 ADD EVENT (NEW FEATURE)
+@calendar_bp.route("/add-event", methods=["POST"])
+def add_event():
+    user = users_collection.find_one()
 
-        if date_time:
-            dt = datetime.fromisoformat(date_time.replace("Z", "+00:00"))
+    if not user:
+        return {"error": "No user found. Please login first."}, 404
 
-            events.append({
-                "title": title,
-                "time": dt.strftime("%I:%M %p"),
-                "date": dt.strftime("%Y-%m-%d")
-            })
+    access_token = user.get("access_token")
 
-    return jsonify(events)
+    if not access_token:
+        return {"error": "No access token found."}, 400
 
-# @calendar_bp.route("/events")
-# def get_events():
-#     # 🔥 Get user from DB
-#     user = users_collection.find_one()
+    data = request.json
 
-#     if not user:
-#         return {"error": "No user found. Please login first."}, 404
+    # 🧠 Build event object
+    event = {
+        "summary": data.get("title"),
+        "description": data.get("description", ""),
+        "start": {
+            "dateTime": data.get("start"),
+            "timeZone": "Asia/Kolkata"
+        },
+        "end": {
+            "dateTime": data.get("end"),
+            "timeZone": "Asia/Kolkata"
+        },
+        "reminders": {
+            "useDefault": False,
+            "overrides": [
+                {"method": "popup", "minutes": 10}
+            ]
+        }
+    }
 
-#     access_token = user.get("access_token")
+    url = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 
-#     if not access_token:
-#         return {"error": "No access token found."}, 400
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Content-Type": "application/json"
+    }
 
-#     # 🔥 Google Calendar API
-#     url = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+    try:
+        response = requests.post(url, headers=headers, json=event)
+        return jsonify(response.json())
 
-#     headers = {
-#         "Authorization": f"Bearer {access_token}"
-#     }
-
-#     params = {
-#         "maxResults": 10,
-#         "orderBy": "startTime",
-#         "singleEvents": True
-#     }
-
-#     try:
-#         response = requests.get(url, headers=headers, params=params)
-#         data = response.json()
-
-#         print("EVENTS DATA:", data)
-
-#         return jsonify(data)
-
-#     except Exception as e:
-#         print("ERROR:", str(e))
-#         return {"error": "Failed to fetch events"}, 500
+    except Exception as e:
+        print("ERROR:", str(e))
+        return {"error": "Failed to add event"}, 500

@@ -4,10 +4,29 @@
     <title>Dashboard</title>
     <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body onload="fetchEvents()">
 
 <div class="container">
     <h1>Your Reminders</h1>
+
+    <!-- 🔥 ADD REMINDER FORM -->
+    <div class="form">
+        <h2>Add Reminder</h2>
+
+        <input type="text" id="title" placeholder="Event Title"><br><br>
+
+        <label>Date:</label><br>
+        <input type="date" id="date"><br><br>
+
+        <label>Time (optional):</label><br>
+        <input type="time" id="time"><br><br>
+
+        <button onclick="addEvent()">Add Event</button>
+    </div>
+
+    <hr>
+
+    <!-- 📅 EVENTS DISPLAY -->
     <div id="events"></div>
 </div>
 
